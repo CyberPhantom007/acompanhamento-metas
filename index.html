@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Painel de Acompanhamento de Metas</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    background: #f4f6f9;
+    color: #333;
+    margin: 20px;
+  }
+
+  h1, h2 {
+    text-align: center;
+    color: #1a73e8;
+  }
+
+  .container {
+    max-width: 1200px;
+    margin: 0 auto;
+    background: white;
+    padding: 25px;
+    border-radius: 10px;
+    box-shadow: 0 0 10px #ccc;
+  }
+
+  .tabela-metas {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 25px;
+  }
+
+  .tabela-metas th, .tabela-metas td {
+    border: 1px solid #ddd;
+    padding: 10px;
+    text-align: center;
+  }
+
+  .tabela-metas th {
+    background-color: #1a73e8;
+    color: white;
+  }
+
+  /* ==== INDICADOR DE META ==== */
+  #metaContainer {
+    position: relative;
+    background: #ddd;
+    border-radius: 15px;
+    height: 35px;
+    overflow: visible;
+    margin: 25px 0;
+  }
+
+  .meta-fill {
+    height: 100%;
+    border-radius: 15px;
+    text-align: right;
+    color: white;
+    font-weight: bold;
+    padding-right: 10px;
+    line-height: 35px;
+    transition: width 0.8s;
+  }
+
+  .meta-marker {
+    position: absolute;
+    top: -6px;
+    width: 2px;
+    height: 47px;
+    transform: translateX(-50%);
+    background: #333;
+    z-index: 3;
+  }
+
+  .meta-label {
+    position: absolute;
+    top: calc(100% + 6px);
+    transform: translateX(-50%);
+    font-size: 12px;
+    color: #333;
+    white-space: nowrap;
+    z-index: 3;
+    text-align: center;
+    font-weight: 600;
+  }
+
+  .meta-status, .ranking, .meta-remaining {
+    text-align: center;
+    margin-top: 10px;
+    font-weight: bold;
+  }
+
+  .input-area {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    justify-content: space-between;
+  }
+
+  .input-group {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 180px;
+  }
+
+  .input-group label {
+    font-weight: bold;
+    margin-bottom: 5px;
+  }
+
+  input {
+    padding: 8px;
+  }
+
+  button {
+    padding: 10px 20px;
+    background: #1a73e8;
+    border: none;
+    color: white;
+    cursor: pointer;
+    border-radius: 5px;
+  }
+
+  button:hover {
+    background: #155db0;
+  }
+
+  .botoes-secundarios {
+    margin-top: 10px;
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+  }
+
+  #relatorio {
+    margin-top: 30px;
+    background: #f9fbfd;
+    padding: 15px;
+    border-radius: 10px;
+    display: none;
+  }
+
+  canvas {
+    margin-top: 25px;
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <h1>Painel de Acompanhamento de Metas</h1>
+
+  <h2>Metas e Bônus</h2>
+  <table class="tabela-metas">
+    <tr><th>Meta</th><th>Valor</th><th>Bônus</th></tr>
+    <tr><td>1ª Meta</td><td>R$ 10.200.000</td><td>R$ 6.000</td></tr>
+    <tr><td>2ª Meta</td><td>R$ 12.800.000</td><td>R$ 7.500</td></tr>
+    <tr><td>3ª Meta</td><td>R$ 14.500.000</td><td>R$ 9.000</td></tr>
+    <tr><td>4ª Meta</td><td>R$ 15.000.000</td><td>R$ 14.000</td></tr>
+  </table>
+
+  <h2>Progresso Geral</h2>
+  <div class="meta-status" id="metaStatus">Aguardando progresso...</div>
+  <div class="meta-remaining" id="metaRemaining"></div>
+
+  <div class="meta-bar-container" id="metaContainer">
+    <div class="meta-fill" id="metaFill">0%</div>
+  </div>
+
+  <div class="input-area">
+    <div class="input-group">
+      <label for="semana">Período da Semana</label>
+      <input type="text" id="semana" placeholder="Ex: 20/10/2025 a 25/10/2025" oninput="formatarDataSemana(this)">
+    </div>
+
+    <div class="input-group">
+      <label for="totalSemana">Valor Total da Semana</label>
+      <input type="text" id="totalSemana" placeholder="R$ 0,00" oninput="formatarMoeda(this)">
+    </div>
+
+    <div class="input-group">
+      <label for="duplaA">Dupla A</label>
+      <input type="text" id="duplaA" placeholder="R$ 0,00" oninput="formatarMoeda(this)">
+    </div>
+
+    <div class="input-group">
+      <label for="duplaB">Dupla B</label>
+      <input type="text" id="duplaB" placeholder="R$ 0,00" oninput="formatarMoeda(this)">
+    </div>
+
+    <div class="input-group">
+      <label for="duplaC">Dupla C</label>
+      <input type="text" id="duplaC" placeholder="R$ 0,00" oninput="formatarMoeda(this)">
+    </div>
+
+    <div class="input-group" style="justify-content:flex-end;">
+      <button onclick="calcular()">Adicionar Semana</button>
+    </div>
+  </div>
+
+  <div class="botoes-secundarios">
+    <button onclick="gerarRelatorio()">📄 Relatório</button>
+    <button onclick="limparSemana()">🧹 Remover Semana</button>
+    <button onclick="limparTudo()">❌ Limpar Tudo</button>
+  </div>
+
+  <div class="ranking" id="ranking"></div>
+  <div id="resultado"></div>
+
+  <canvas id="graficoProgresso" height="120"></canvas>
+  <canvas id="graficoDuplas" height="120"></canvas>
+
+  <div id="relatorio"></div>
+</div>
+
+<script>
+let historico = JSON.parse(localStorage.getItem("historico")) || [];
+let acumuladoDuplas = JSON.parse(localStorage.getItem("acumuladoDuplas")) || { "Dupla A": 0, "Dupla B": 0, "Dupla C": 0 };
+let totalAcumulado = parseFloat(localStorage.getItem("totalAcumulado")) || 0;
+let graficoProgresso, graficoDuplas;
+
+const metas = [
+  { nome: "1ª Meta", valor: 10200000 },
+  { nome: "2ª Meta", valor: 12800000 },
+  { nome: "3ª Meta", valor: 14500000 },
+  { nome: "4ª Meta", valor: 15000000 }
+];
+
+function salvarDados() {
+  localStorage.setItem("historico", JSON.stringify(historico));
+  localStorage.setItem("acumuladoDuplas", JSON.stringify(acumuladoDuplas));
+  localStorage.setItem("totalAcumulado", totalAcumulado);
+}
+
+function formatarDataSemana(campo) {
+  let v = campo.value.replace(/\D/g, ""); // remove tudo que não for número
+
+  // Limita a 16 dígitos no total (8 para cada data)
+  if (v.length > 16) v = v.slice(0,16);
+
+  // Formata a primeira data
+  if (v.length <= 8) {
+    v = v.replace(/(\d{2})(\d{2})(\d{0,4})/, function(match,p1,p2,p3){
+      return p1 + (p2 ? '/' + p2 : '') + (p3 ? '/' + p3 : '');
+    });
+  } else { // Formata as duas datas
+    let parte1 = v.slice(0,8);
+    let parte2 = v.slice(8,16);
+    parte1 = parte1.replace(/(\d{2})(\d{2})(\d{0,4})/, function(m,p1,p2,p3){ return p1 + '/' + p2 + (p3 ? '/' + p3 : ''); });
+    parte2 = parte2.replace(/(\d{2})(\d{2})(\d{0,4})/, function(m,p1,p2,p3){ return p1 + '/' + p2 + (p3 ? '/' + p3 : ''); });
+    v = parte1 + ' a ' + parte2;
+  }
+
+  campo.value = v;
+}
+
+function validarSemana(campo) {
+  const regex = /^\d{2}\/\d{2}\/\d{4}\s+a\s+\d{2}\/\d{2}\/\d{4}$/;
+  campo.style.border = regex.test(campo.value) ? "1px solid #ccc" : "2px solid red";
+}
+function formatarMoeda(campo) {
+  let valor = campo.value.replace(/\D/g, "");
+  valor = (valor / 100).toFixed(2) + "";
+  valor = valor.replace(".", ",");
+  valor = valor.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  campo.value = "R$ " + valor;
+}
+function limparMoeda(valor) {
+  return parseFloat(valor.replace(/[R$\s.]/g, "").replace(",", ".")) || 0;
+}
+
+function obterMetaAtual(valor) {
+  for (let i = metas.length - 1; i >= 0; i--) {
+    if (valor >= metas[i].valor) return Math.min(i + 1, metas.length - 1);
+  }
+  return 0;
+}
+
+function calcular() {
+  const semana = document.getElementById("semana").value || `Semana ${historico.length + 1}`;
+  const totalSemana = limparMoeda(document.getElementById("totalSemana").value);
+  const duplaA = limparMoeda(document.getElementById("duplaA").value);
+  const duplaB = limparMoeda(document.getElementById("duplaB").value);
+  const duplaC = limparMoeda(document.getElementById("duplaC").value);
+  if (totalSemana === 0) return alert("Informe um valor total válido para a semana!");
+
+  totalAcumulado += totalSemana;
+  acumuladoDuplas["Dupla A"] += duplaA;
+  acumuladoDuplas["Dupla B"] += duplaB;
+  acumuladoDuplas["Dupla C"] += duplaC;
+
+  historico.push({ semana, total: totalSemana, duplaA, duplaB, duplaC });
+  salvarDados();
+atualizarBarraProgresso(totalAcumulado);
+atualizarGraficos();
+atualizarRanking();
+gerarRelatorio(); // 🔁 atualiza o relatório automaticamente
+
+
+  document.getElementById("resultado").innerHTML =
+    `<h3>✅ Semana <b>${semana}</b> adicionada!</h3>
+     <p><b>Total acumulado:</b> R$ ${totalAcumulado.toLocaleString('pt-BR')}</p>`;
+  document.querySelectorAll("input").forEach(i => i.value = "");
+}
+
+function atualizarBarraProgresso(valor) {
+  const metaFill = document.getElementById("metaFill");
+  const metaContainer = document.getElementById("metaContainer");
+  const metaStatus = document.getElementById("metaStatus");
+  const metaRemaining = document.getElementById("metaRemaining");
+
+  const metaAtualIndex = obterMetaAtual(valor);
+  const metaAtual = metas[metaAtualIndex];
+  const metaAnteriorValor = metaAtualIndex > 0 ? metas[metaAtualIndex - 1].valor : 0;
+  const progressoRelativo = Math.min(((valor - metaAnteriorValor) / (metaAtual.valor - metaAnteriorValor)) * 100, 100);
+  const progressoTotal = Math.min((valor / metas[metas.length - 1].valor) * 100, 100);
+
+  metaFill.style.width = progressoTotal + "%";
+  metaFill.textContent = progressoRelativo.toFixed(1) + "% da " + metaAtual.nome;
+  if(valor >= metas[metas.length - 1].valor){
+    metaFill.style.background = "#28a745"; // Verde escuro para meta final
+} else if(progressoRelativo < 30){
+    metaFill.style.background = "#dc3545"; // Vermelho
+} else if(progressoRelativo < 70){
+    metaFill.style.background = "#ffc107"; // Amarelo
+} else{
+    metaFill.style.background = "#28a745"; // Verde
+}
+
+
+  metaContainer.querySelectorAll(".meta-marker, .meta-label").forEach(e => e.remove());
+
+  metas.forEach((m) => {
+    const pos = (m.valor / metas[metas.length - 1].valor) * 100;
+    const marker = document.createElement("div");
+    marker.className = "meta-marker";
+    marker.style.left = pos + "%";
+    marker.style.background = (valor >= m.valor) ? "#28a745" : "#333";
+    const label = document.createElement("div");
+    label.className = "meta-label";
+label.style.left = pos + "%";
+label.textContent = m.nome;
+
+// Adiciona um pequeno deslocamento extra para evitar sobreposição visual entre 3ª e 4ª meta
+if (m.nome === "3ª Meta") label.style.left = (pos - 1.5) + "%";
+if (m.nome === "4ª Meta") label.style.left = (pos + 1.5) + "%";
+
+    metaContainer.appendChild(marker);
+    metaContainer.appendChild(label);
+  });
+
+  metaStatus.innerHTML =
+    valor >= metas[3].valor ? "🏆 <b>Meta final alcançada!</b>" :
+    valor >= metas[2].valor ? "🔥 <b>Rumo à meta final!</b>" :
+    valor >= metas[1].valor ? "🚀 <b>2ª meta atingida!</b>" :
+    valor >= metas[0].valor ? "🎯 <b>1ª meta atingida!</b>" :
+    "💪 <b>Continue progredindo!</b>";
+
+  const falta = metaAtual.valor - valor;
+  const textoFalta = falta > 0
+    ? `<b>FALTAM:</b> R$ ${falta.toLocaleString('pt-BR')} para alcançar a ${metaAtual.nome}`
+    : `<b>${metaAtual.nome}</b> concluída!`;
+
+  const valorTotal = `<br><b>VALOR TOTAL RECUPERADO:</b> R$ ${valor.toLocaleString('pt-BR')}`;
+  metaRemaining.innerHTML = textoFalta + valorTotal;
+}
+
+function atualizarRanking() {
+  const rankingDiv = document.getElementById("ranking");
+  let ranking = Object.entries(acumuladoDuplas).sort((a,b) => b[1]-a[1]);
+  const medalhas = ["🥇", "🥈", "🥉"];
+  
+  rankingDiv.innerHTML = "<h3>🏅 Ranking de Duplas</h3>" +
+    ranking.map((r,i)=>{
+      let destaque = i === 0 ? "style='font-weight:bold; color:#1a73e8;'" : ""; // destaque para 1º
+      let medalha = medalhas[i] ? medalhas[i] + " " : "";
+      return `<span ${destaque}>${medalha}${i+1}º - ${r[0]}: R$ ${r[1].toLocaleString('pt-BR')}</span>`;
+    }).join("<br>");
+}
+
+
+// === RELATÓRIO COM BOTÃO FECHAR E ATUALIZAÇÃO AUTOMÁTICA ===
+function gerarRelatorio() {
+  const rel = document.getElementById("relatorio");
+  if (historico.length === 0) {
+    rel.style.display = "none";
+    return;
+  }
+
+  rel.style.display = "block";
+  let html = `
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <h3>📊 Histórico de Semanas</h3>
+      <button onclick="fecharRelatorio()" style="background:#dc3545; border:none; color:white; padding:5px 10px; border-radius:5px; cursor:pointer;">❌ Fechar</button>
+    </div>
+    <table class='tabela-metas'>
+      <tr><th>Semana</th><th>Total</th><th>Dupla A</th><th>Dupla B</th><th>Dupla C</th></tr>
+  `;
+  
+  historico.forEach(s => {
+    html += `<tr>
+      <td>${s.semana}</td>
+      <td>R$ ${s.total.toLocaleString('pt-BR')}</td>
+      <td>R$ ${s.duplaA.toLocaleString('pt-BR')}</td>
+      <td>R$ ${s.duplaB.toLocaleString('pt-BR')}</td>
+      <td>R$ ${s.duplaC.toLocaleString('pt-BR')}</td>
+    </tr>`;
+  });
+  
+  html += "</table>";
+  rel.innerHTML = html;
+}
+
+// Função para fechar o relatório
+function fecharRelatorio() {
+  document.getElementById("relatorio").style.display = "none";
+}
+
+
+function limparSemana() {
+  if (historico.length === 0) return alert("Nenhuma semana para remover!");
+
+  // Cria uma lista numerada das semanas
+  let listaSemanas = historico.map((s, i) => `${i + 1} - ${s.semana}`).join("\n");
+  const numeroSemana = prompt(
+    `Semanas registradas:\n${listaSemanas}\n\nInforme o número da semana que deseja remover:`
+  );
+
+  const index = parseInt(numeroSemana) - 1;
+  if (isNaN(index) || index < 0 || index >= historico.length) return alert("Número inválido!");
+
+  // Remove a semana selecionada
+  historico.splice(index, 1);
+
+  // Recalcula todos os acumulados
+  totalAcumulado = historico.reduce((acc, s) => acc + s.total, 0);
+  acumuladoDuplas = { "Dupla A": 0, "Dupla B": 0, "Dupla C": 0 };
+  historico.forEach(s => {
+    acumuladoDuplas["Dupla A"] += s.duplaA;
+    acumuladoDuplas["Dupla B"] += s.duplaB;
+    acumuladoDuplas["Dupla C"] += s.duplaC;
+  });
+
+  salvarDados();
+  atualizarBarraProgresso(totalAcumulado);
+  atualizarGraficos();
+  atualizarRanking();
+
+  alert("✅ Semana removida com sucesso e todos os dados atualizados!");
+}
+
+
+function limparTudo() {
+  if(confirm("Deseja realmente limpar todos os dados?")) {
+    historico = [];
+    acumuladoDuplas = { "Dupla A":0, "Dupla B":0, "Dupla C":0 };
+    totalAcumulado = 0;
+    salvarDados();
+gerarRelatorio();
+
+    document.getElementById("relatorio").style.display = "none";
+  }
+}
+
+function atualizarGraficos() {
+  const ctx1 = document.getElementById("graficoProgresso").getContext("2d");
+  const labels = historico.map(s=>s.semana);
+  const data = historico.map(s=>s.total);
+  if(graficoProgresso) graficoProgresso.destroy();
+graficoProgresso = new Chart(ctx1, {
+  type: "line",
+  data: { 
+    labels, 
+    datasets:[{ 
+      label:"Valor Semana", 
+      data, 
+      backgroundColor:"rgba(26,115,232,0.2)", 
+      borderColor:"#1a73e8", 
+      borderWidth:2,
+      pointRadius: 6, // tamanho do ponto
+      pointBackgroundColor: "#1a73e8", // cor dos pontos
+      pointBorderColor: "#fff", // borda branca para destaque
+      pointHoverRadius: 8 // tamanho ao passar o mouse
+    }]
+  },
+  options:{ responsive:true }
+});
+
+  const ctx2 = document.getElementById("graficoDuplas").getContext("2d");
+  if(graficoDuplas) graficoDuplas.destroy();
+  graficoDuplas = new Chart(ctx2, {
+    type:"bar",
+    data: {
+      labels: Object.keys(acumuladoDuplas),
+      datasets: [{ label:"Total por Dupla", data: Object.values(acumuladoDuplas), backgroundColor:["#1a73e8","#ff9900","#28a745"] }]
+    },
+    options:{ responsive:true }
+  });
+}
+
+atualizarBarraProgresso(totalAcumulado);
+atualizarRanking();
+atualizarGraficos();
+
+// 🔁 Recarregar dados automaticamente ao abrir a página
+window.addEventListener("load", () => {
+  // Recarregar os dados salvos no localStorage
+  historico = JSON.parse(localStorage.getItem("historico")) || [];
+  acumuladoDuplas = JSON.parse(localStorage.getItem("acumuladoDuplas")) || { "Dupla A": 0, "Dupla B": 0, "Dupla C": 0 };
+  totalAcumulado = parseFloat(localStorage.getItem("totalAcumulado")) || 0;
+
+  // Atualizar todos os elementos visuais
+  atualizarBarraProgresso(totalAcumulado);
+  atualizarRanking();
+  atualizarGraficos();
+
+  // Se houver histórico, mostrar automaticamente o relatório
+  if (historico.length > 0) {
+    gerarRelatorio();
+  }
+});
+
+</script>
+
+</body>
+</html>

@@ -1,0 +1,27 @@
+{
+  "name": "painel-de-metas",
+  "version": "1.0.0",
+  "description": "Painel de Acompanhamento de Metas",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder"
+  },
+"build": {
+  "appId": "com.painel.metas",
+  "productName": "Painel de Metas",
+  "files": [
+    "index.html",
+    "main.js",
+    "icon.ico"
+  ],
+  "win": {
+    "target": "nsis",
+    "icon": "mtt.ico"
+  }
+},
+  "devDependencies": {
+    "electron": "^32.0.0",
+    "electron-builder": "^25.0.0"
+  }
+}
